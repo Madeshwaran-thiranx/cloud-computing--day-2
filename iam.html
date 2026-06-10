@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AWS IAM – Secure Access Management</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Inter:wght@300;400;500&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0B0F1A;
+    --surface: #111827;
+    --surface2: #1a2235;
+    --border: #1f2d45;
+    --aws-orange: #FF9900;
+    --aws-blue: #146EB4;
+    --teal: #00C9C8;
+    --green: #22c55e;
+    --red: #ef4444;
+    --text: #E8EDF5;
+    --muted: #8896b0;
+    --mono: 'JetBrains Mono', monospace;
+    --display: 'Space Grotesk', sans-serif;
+    --body: 'Inter', sans-serif;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--body);
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+  }
+
+  /* ── SLIDES ── */
+  .deck {
+    width: 100vw;
+    height: 100vh;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .slide {
+    position: absolute;
+    inset: 0;
+    padding: 48px 72px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    opacity: 0;
+    transform: translateX(60px);
+    transition: opacity 0.42s ease, transform 0.42s ease;
+    pointer-events: none;
+  }
+
+  .slide.active {
+    opacity: 1;
+    transform: translateX(0);
+    pointer-events: all;
+  }
+
+  .slide.exit {
+    opacity: 0;
+    transform: translateX(-60px);
+  }
+
+  /* ── NAV ── */
+  .nav {
+    position: fixed;
+    bottom: 32px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 40px;
+    padding: 10px 20px;
+    z-index: 100;
+    backdrop-filter: blur(12px);
+  }
+
+  .nav button {
+    background: none;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    padding: 6px 14px;
+    border-radius: 24px;
+    transition: all 0.2s;
+    font-family: var(--display);
+    font-weight: 500;
+  }
+
+  .nav button:hover { color: var(--aws-orange); background: rgba(255,153,0,0.08); }
+  .nav button:disabled { opacity: 0.3; cursor: not-allowed; }
+
+  .nav .counter {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--muted);
+    min-width: 56px;
+    text-align: center;
+  }
+
+  .progress-bar {
+    position: fixed;
+    top: 0; left: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--aws-orange), var(--teal));
+    transition: width 0.4s ease;
+    z-index: 200;
+  }
+
+  /* ── SLIDE NUMBERS / META ── */
+  .slide-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--aws-orange);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  /* ── TYPOGRAPHY ── */
+  .hero-title {
+    font-family: var(--display);
+    font-size: clamp(2.6rem, 5.5vw, 4.2rem);
+    font-weight: 700;
+    line-height: 1.08;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+
+  .hero-title span { color: var(--aws-orange); }
+
+  .section-title {
+    font-family: var(--display);
+    font-size: clamp(1.8rem, 3.5vw, 2.6rem);
+    font-weight: 700;
+    line-height: 1.15;
+    color: var(--text);
+    margin-bottom: 28px;
+  }
+
+  .section-title span { color: var(--teal); }
+
+  .subtitle {
+    font-size: 1.05rem;
+    color: var(--muted);
+    font-weight: 400;
+    line-height: 1.7;
+    max-width: 680px;
+  }
+
+  /* ── CARDS ── */
+  .card-grid {
+    display: grid;
+    gap: 14px;
+  }
+
+  .card-grid.cols-2 { grid-template-columns: 1fr 1fr; }
+  .card-grid.cols-3 { grid-template-columns: 1fr 1fr 1fr; }
+  .card-grid.cols-6 { grid-template-columns: repeat(6, 1fr); }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    transition: border-color 0.2s;
+  }
+
+  .card:hover { border-color: var(--aws-orange); }
+
+  .card .card-icon { font-size: 1.8rem; margin-bottom: 10px; }
+  .card .card-title {
+    font-family: var(--display);
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 6px;
+  }
+  .card .card-body {
+    font-size: 0.82rem;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  /* ── TWO COLUMN LAYOUT ── */
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 40px;
+    align-items: start;
+  }
+
+  /* ── COMPARISON TABLE ── */
+  .table-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    margin-top: 10px;
+  }
+
+  table { width: 100%; border-collapse: collapse; }
+
+  thead th {
+    background: var(--aws-orange);
+    color: #000;
+    font-family: var(--display);
+    font-size: 0.85rem;
+    font-weight: 700;
+    padding: 12px 18px;
+    text-align: left;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  tbody td {
+    padding: 12px 18px;
+    font-size: 0.88rem;
+    color: var(--text);
+    border-bottom: 1px solid var(--border);
+  }
+
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover td { background: var(--surface2); }
+
+  tbody td:first-child { color: var(--teal); font-weight: 500; }
+
+  /* ── CODE BLOCK ── */
+  .code-block {
+    background: #060d1a;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--aws-orange);
+    border-radius: 10px;
+    padding: 20px 24px;
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    color: #a8d8ff;
+    line-height: 1.8;
+    margin-top: 10px;
+    white-space: pre;
+    overflow-x: auto;
+  }
+
+  .code-block .key { color: #ff9900; }
+  .code-block .val { color: #7ee787; }
+  .code-block .str { color: #a8d8ff; }
+
+  /* ── FLOW DIAGRAM ── */
+  .flow {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    margin-top: 8px;
+  }
+
+  .flow-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 28px;
+    font-family: var(--display);
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--text);
+    text-align: center;
+    min-width: 200px;
+    transition: all 0.3s;
+  }
+
+  .flow-box.orange { border-color: var(--aws-orange); color: var(--aws-orange); }
+  .flow-box.teal   { border-color: var(--teal); color: var(--teal); }
+  .flow-box.green  { border-color: var(--green); color: var(--green); }
+  .flow-box.red    { border-color: var(--red); color: var(--red); }
+
+  .flow-arrow {
+    color: var(--muted);
+    font-size: 1.1rem;
+    line-height: 1;
+  }
+
+  .flow-split {
+    display: flex;
+    gap: 32px;
+  }
+
+  /* ── CHECKLIST ── */
+  .checklist {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 8px;
+  }
+
+  .check-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    font-size: 0.9rem;
+    color: var(--text);
+    line-height: 1.5;
+  }
+
+  .check-icon { color: var(--green); font-size: 1rem; margin-top: 1px; flex-shrink: 0; }
+
+  /* ── BADGE ── */
+  .badge {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 20px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .badge.orange { background: rgba(255,153,0,0.12); color: var(--aws-orange); border: 1px solid rgba(255,153,0,0.3); }
+  .badge.teal   { background: rgba(0,201,200,0.1); color: var(--teal); border: 1px solid rgba(0,201,200,0.25); }
+  .badge.green  { background: rgba(34,197,94,0.1); color: var(--green); border: 1px solid rgba(34,197,94,0.25); }
+
+  /* ── TITLE SLIDE SPECIAL ── */
+  #slide-0 {
+    background: radial-gradient(ellipse 80% 60% at 60% 50%, rgba(255,153,0,0.06) 0%, transparent 70%),
+                radial-gradient(ellipse 50% 60% at 20% 80%, rgba(0,201,200,0.05) 0%, transparent 60%),
+                var(--bg);
+  }
+
+  .title-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    color: var(--aws-orange);
+    border: 1px solid rgba(255,153,0,0.3);
+    padding: 6px 16px;
+    border-radius: 24px;
+    margin-bottom: 22px;
+  }
+
+  .title-pill::before {
+    content: '';
+    width: 7px; height: 7px;
+    background: var(--aws-orange);
+    border-radius: 50%;
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.8); }
+  }
+
+  .presenter-line {
+    margin-top: 32px;
+    font-size: 0.88rem;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+
+  .presenter-line strong { color: var(--text); }
+
+  /* ── PROS/CONS ── */
+  .split-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-top: 8px;
+  }
+
+  .list-group { display: flex; flex-direction: column; gap: 8px; }
+
+  .list-group-title {
+    font-family: var(--display);
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 4px;
+  }
+
+  .list-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.87rem;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 10px 14px;
+    border-radius: 8px;
+  }
+
+  .list-item.bad  { border-color: rgba(239,68,68,0.3); }
+  .list-item.good { border-color: rgba(34,197,94,0.3); }
+
+  /* ── HIGHLIGHT BOX ── */
+  .highlight-box {
+    background: rgba(255,153,0,0.07);
+    border: 1px solid rgba(255,153,0,0.25);
+    border-radius: 10px;
+    padding: 16px 20px;
+    font-size: 0.9rem;
+    color: var(--text);
+    line-height: 1.6;
+    margin-top: 12px;
+  }
+
+  .highlight-box .label {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--aws-orange);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    display: block;
+    margin-bottom: 6px;
+  }
+
+  /* ── USE CASES GRID ── */
+  .use-case-item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 18px;
+    font-size: 0.88rem;
+    font-weight: 500;
+  }
+
+  .use-case-item .icon { font-size: 1.4rem; }
+
+  /* ── KEYBOARD SHORTCUT HINT ── */
+  .key-hint {
+    position: fixed;
+    top: 20px;
+    right: 24px;
+    display: flex;
+    gap: 8px;
+    z-index: 100;
+  }
+
+  .key-hint kbd {
+    font-family: var(--mono);
+    font-size: 11px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 3px 8px;
+    border-radius: 5px;
+  }
+</style>
+</head>
+<body>
+
+<div class="progress-bar" id="progress"></div>
+
+<div class="key-hint">
+  <kbd>← →</kbd>
+</div>
+
+<div class="deck" id="deck">
+
+  <!-- SLIDE 0: TITLE -->
+  <div class="slide active" id="slide-0">
+    <div class="title-pill">AWS Cloud Security</div>
+    <div class="hero-title">Identity &amp;<br><span>Access Management</span></div>
+    <p class="subtitle" style="margin-top:18px;">
+      Understand who can enter your AWS environment — and exactly what they're allowed to do.
+    </p>
+    <div class="presenter-line">Presented by <strong>Madeshwaran K</strong></div>
+  </div>
+
+  <!-- SLIDE 1: WHAT IS IAM -->
+  <div class="slide" id="slide-1">
+    <div class="slide-label">01 — Introduction</div>
+    <div class="section-title">What is <span>AWS IAM?</span></div>
+    <div class="two-col" style="align-items:center;">
+      <div>
+        <p class="subtitle" style="margin-bottom:20px;">
+          IAM is a free AWS service that securely controls <strong style="color:var(--text)">who</strong> can access your resources and <strong style="color:var(--text)">what actions</strong> they can perform.
+        </p>
+        <div class="checklist">
+          <div class="check-item"><span class="check-icon">✓</span> Create users and groups</div>
+          <div class="check-item"><span class="check-icon">✓</span> Assign fine-grained permissions</div>
+          <div class="check-item"><span class="check-icon">✓</span> Manage authentication</div>
+          <div class="check-item"><span class="check-icon">✓</span> Implement least privilege access</div>
+          <div class="check-item"><span class="check-icon">✓</span> Secure accounts without sharing root credentials</div>
+        </div>
+      </div>
+      <div>
+        <div class="highlight-box">
+          <span class="label">Simple Definition</span>
+          IAM is like a <strong>security guard</strong> at your company's entrance — it decides <em>"Who can enter?"</em> and <em>"What can they do once inside?"</em>
+        </div>
+        <div style="margin-top:16px;" class="card">
+          <div class="card-title" style="color:var(--aws-orange);">🔑 Core Idea</div>
+          <div class="card-body">Every action in AWS goes through IAM. No identity = no access.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 2: WHY IAM -->
+  <div class="slide" id="slide-2">
+    <div class="slide-label">02 — Motivation</div>
+    <div class="section-title">Why Do We <span>Need IAM?</span></div>
+    <div class="split-list">
+      <div class="list-group">
+        <div class="list-group-title" style="color:var(--red);">❌ Without IAM</div>
+        <div class="list-item bad">💀 Everyone uses the root account</div>
+        <div class="list-item bad">🔓 High security risk</div>
+        <div class="list-item bad">🚫 No permission control</div>
+        <div class="list-item bad">📊 Difficult to audit activity</div>
+        <div class="list-item bad">👥 Can't support multiple users safely</div>
+      </div>
+      <div class="list-group">
+        <div class="list-group-title" style="color:var(--green);">✅ With IAM</div>
+        <div class="list-item good">👤 Individual user accounts</div>
+        <div class="list-item good">🎯 Fine-grained permissions</div>
+        <div class="list-item good">🛡️ Strong security posture</div>
+        <div class="list-item good">📋 Easy activity auditing</div>
+        <div class="list-item good">🏢 Supports team environments</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 3: REAL LIFE EXAMPLE -->
+  <div class="slide" id="slide-3">
+    <div class="slide-label">03 — Real-Life Analogy</div>
+    <div class="section-title">A Company <span>Office Analogy</span></div>
+    <p class="subtitle" style="margin-bottom:20px;">Just like a real office has different access levels for different roles — so does AWS.</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Office Role</th><th>AWS IAM Equivalent</th><th>Description</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>CEO</td><td>Root User</td><td>Full, unrestricted access to everything</td></tr>
+          <tr><td>Employee</td><td>IAM User</td><td>Individual identity with specific permissions</td></tr>
+          <tr><td>HR Department</td><td>IAM Group</td><td>Collection of users sharing the same role</td></tr>
+          <tr><td>Office ID Card</td><td>Credentials</td><td>Password or access keys to prove identity</td></tr>
+          <tr><td>Security Rules</td><td>IAM Policy</td><td>Written rules defining what's allowed</td></tr>
+          <tr><td>Manager Permission</td><td>IAM Role</td><td>Temporary, assumable access for services</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- SLIDE 4: COMPONENTS -->
+  <div class="slide" id="slide-4">
+    <div class="slide-label">04 — Architecture</div>
+    <div class="section-title">Core <span>Components</span></div>
+    <div class="card-grid cols-3" style="margin-top: 8px;">
+      <div class="card">
+        <div class="card-icon">👑</div>
+        <div class="card-title">Root User</div>
+        <div class="card-body">The original account owner. Full access, cannot be restricted. Use only for setup.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">👤</div>
+        <div class="card-title">IAM User</div>
+        <div class="card-body">Represents a single person or application. Has credentials and individual permissions.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">👥</div>
+        <div class="card-title">IAM Group</div>
+        <div class="card-body">A named collection of users. Attach policies to a group — all members inherit them.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">📄</div>
+        <div class="card-title">IAM Policy</div>
+        <div class="card-body">JSON document that defines what actions are allowed or denied on which resources.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">🎭</div>
+        <div class="card-title">IAM Role</div>
+        <div class="card-body">A temporary identity assumed by services or users. No permanent credentials.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">🔐</div>
+        <div class="card-title">MFA</div>
+        <div class="card-body">Multi-Factor Authentication adds a second layer of security beyond just a password.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 5: IAM POLICY -->
+  <div class="slide" id="slide-5">
+    <div class="slide-label">05 — Policies</div>
+    <div class="section-title">IAM <span>Policies</span></div>
+    <div class="two-col">
+      <div>
+        <p class="subtitle" style="margin-bottom: 16px;">Policies are JSON documents that define permissions — what actions are allowed, on which resources, and under what conditions.</p>
+        <div class="card-grid" style="gap:10px;">
+          <div class="card" style="padding:14px;">
+            <div class="card-title">🏷️ AWS Managed Policies</div>
+            <div class="card-body">Pre-built by AWS. Example: <code style="color:var(--aws-orange)">AmazonS3ReadOnlyAccess</code></div>
+          </div>
+          <div class="card" style="padding:14px;">
+            <div class="card-title">🔧 Customer Managed</div>
+            <div class="card-body">Created by your org to fit custom requirements.</div>
+          </div>
+          <div class="card" style="padding:14px;">
+            <div class="card-title">📎 Inline Policies</div>
+            <div class="card-body">Embedded directly into one user, group, or role.</div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <p style="font-family:var(--mono);font-size:0.75rem;color:var(--muted);margin-bottom:6px;">EXAMPLE POLICY — Allow reading from S3</p>
+        <div class="code-block">{
+  <span class="key">"Version"</span>: <span class="str">"2012-10-17"</span>,
+  <span class="key">"Statement"</span>: [{
+    <span class="key">"Effect"</span>:   <span class="val">"Allow"</span>,
+    <span class="key">"Action"</span>:   <span class="str">"s3:GetObject"</span>,
+    <span class="key">"Resource"</span>: <span class="str">"arn:aws:s3:::mybucket/*"</span>
+  }]
+}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 6: ROLE vs USER -->
+  <div class="slide" id="slide-6">
+    <div class="slide-label">06 — Roles</div>
+    <div class="section-title">IAM Role <span>vs</span> IAM User</div>
+    <div class="two-col" style="align-items: start; margin-top: 8px;">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>IAM User</th><th>IAM Role</th></tr></thead>
+          <tbody>
+            <tr><td>Permanent identity</td><td>Temporary identity</td></tr>
+            <tr><td>Has password / access keys</td><td>No permanent credentials</td></tr>
+            <tr><td>Assigned to a person</td><td>Assumed by a service or app</td></tr>
+            <tr><td>Long-term access</td><td>Short-term, time-limited access</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div>
+        <div class="highlight-box">
+          <span class="label">Common Role Use Cases</span>
+          <div class="checklist" style="margin-top:4px;">
+            <div class="check-item"><span class="check-icon">→</span> EC2 instance reading from S3</div>
+            <div class="check-item"><span class="check-icon">→</span> Lambda function accessing DynamoDB</div>
+            <div class="check-item"><span class="check-icon">→</span> Cross-account resource access</div>
+            <div class="check-item"><span class="check-icon">→</span> CI/CD pipeline deployments</div>
+          </div>
+        </div>
+        <div class="card" style="margin-top:12px;">
+          <div class="card-title" style="color:var(--teal);">🔄 Key Concept</div>
+          <div class="card-body">A role is <em>assumed</em>, not <em>assigned</em>. An EC2 instance can "wear" a role to access S3 — without needing a username or password.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 7: AUTH vs AUTHZ -->
+  <div class="slide" id="slide-7">
+    <div class="slide-label">07 — Security Concepts</div>
+    <div class="section-title">Authentication <span>vs</span> Authorization</div>
+    <div class="card-grid cols-2" style="margin-top:16px;">
+      <div class="card" style="border-color: rgba(255,153,0,0.4); padding:28px;">
+        <div style="font-size:2.5rem; margin-bottom:12px;">🪪</div>
+        <div class="card-title" style="font-size:1.1rem; margin-bottom:8px;">Authentication</div>
+        <div class="card-body" style="font-size:0.9rem; margin-bottom:14px;"><em>Verifies: "Who are you?"</em><br><br>The process of proving your identity to AWS.</div>
+        <span class="badge orange">Username + Password</span>
+      </div>
+      <div class="card" style="border-color: rgba(0,201,200,0.4); padding:28px;">
+        <div style="font-size:2.5rem; margin-bottom:12px;">🛡️</div>
+        <div class="card-title" style="font-size:1.1rem; margin-bottom:8px;">Authorization</div>
+        <div class="card-body" style="font-size:0.9rem; margin-bottom:14px;"><em>Determines: "What can you do?"</em><br><br>IAM policies decide which actions are permitted.</div>
+        <span class="badge teal">Read S3, but not Delete</span>
+      </div>
+    </div>
+    <div class="highlight-box" style="margin-top:16px; background:rgba(0,201,200,0.06); border-color:rgba(0,201,200,0.25);">
+      <span class="label" style="color:var(--teal);">Remember</span>
+      You first authenticate (prove who you are), then AWS authorizes (decides what you can do). Both steps are required for every action.
+    </div>
+  </div>
+
+  <!-- SLIDE 8: MFA -->
+  <div class="slide" id="slide-8">
+    <div class="slide-label">08 — Security Layer</div>
+    <div class="section-title">Multi-Factor <span>Authentication (MFA)</span></div>
+    <div class="two-col" style="align-items:center;">
+      <div>
+        <p class="subtitle" style="margin-bottom:20px;">MFA requires a second form of verification beyond just a password — even if your password is stolen, the attacker can't log in.</p>
+        <div class="flow" style="align-items:flex-start; gap:8px;">
+          <div style="display:flex;align-items:center;gap:12px;">
+            <div class="flow-box orange" style="min-width:160px;">🔑 Password</div>
+            <span style="color:var(--muted);">something you know</span>
+          </div>
+          <div style="padding-left:20px;color:var(--muted);font-size:1.2rem;">+</div>
+          <div style="display:flex;align-items:center;gap:12px;">
+            <div class="flow-box teal" style="min-width:160px;">📱 OTP Code</div>
+            <span style="color:var(--muted);">something you have</span>
+          </div>
+          <div style="padding-left:20px;color:var(--muted);font-size:1.2rem;">=</div>
+          <div style="display:flex;align-items:center;gap:12px;">
+            <div class="flow-box green" style="min-width:160px;">✅ Access</div>
+            <span style="color:var(--muted);">secure login</span>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="card" style="margin-bottom:12px;">
+          <div class="card-title" style="color:var(--green);">Popular MFA Apps</div>
+          <div class="card-body">📱 Google Authenticator<br>📱 Microsoft Authenticator<br>🔑 Hardware keys (YubiKey)</div>
+        </div>
+        <div class="highlight-box">
+          <span class="label">Best Practice</span>
+          Enable MFA on the <strong>root account</strong> immediately. Also recommended for all IAM users with console access.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 9: LEAST PRIVILEGE -->
+  <div class="slide" id="slide-9">
+    <div class="slide-label">09 — Security Principle</div>
+    <div class="section-title">Principle of <span>Least Privilege</span></div>
+    <p class="subtitle" style="margin-bottom:22px;">Grant only the minimum permissions a user needs to do their job — nothing more.</p>
+    <div class="card-grid cols-2" style="gap:16px;">
+      <div class="card" style="border-color:rgba(255,153,0,0.3);">
+        <div class="card-icon">💻</div>
+        <div class="card-title">Developer</div>
+        <div class="checklist" style="margin-top:8px;">
+          <div class="check-item"><span class="check-icon">✓</span> Can launch EC2 instances</div>
+          <div class="check-item"><span class="check-icon">✓</span> Can deploy Lambda functions</div>
+          <div class="check-item" style="color:var(--red);"><span style="color:var(--red);">✗</span> Cannot delete IAM users</div>
+          <div class="check-item" style="color:var(--red);"><span style="color:var(--red);">✗</span> Cannot access billing</div>
+        </div>
+      </div>
+      <div class="card" style="border-color:rgba(0,201,200,0.3);">
+        <div class="card-icon">🧪</div>
+        <div class="card-title">Tester</div>
+        <div class="checklist" style="margin-top:8px;">
+          <div class="check-item"><span class="check-icon">✓</span> Can view CloudWatch logs</div>
+          <div class="check-item"><span class="check-icon">✓</span> Can describe EC2 instances</div>
+          <div class="check-item" style="color:var(--red);"><span style="color:var(--red);">✗</span> Cannot terminate instances</div>
+          <div class="check-item" style="color:var(--red);"><span style="color:var(--red);">✗</span> Cannot modify security groups</div>
+        </div>
+      </div>
+    </div>
+    <div class="highlight-box" style="margin-top:14px;">
+      <span class="label">Why it matters</span>
+      If a developer account is compromised, an attacker can't delete users or access billing. Blast radius is limited.
+    </div>
+  </div>
+
+  <!-- SLIDE 10: HOW IAM WORKS (FLOW) -->
+  <div class="slide" id="slide-10">
+    <div class="slide-label">10 — Request Flow</div>
+    <div class="section-title">How IAM <span>Works</span></div>
+    <div style="display:flex; gap:48px; align-items:center; margin-top:12px;">
+      <div class="flow" style="flex:1;">
+        <div class="flow-box">👤 User</div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-box orange">Login to AWS Console</div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-box">🔐 Authentication</div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-box teal">IAM Policy Check</div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-box">Allowed?</div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-split">
+          <div class="flow" style="gap:4px;">
+            <div class="flow-box green">✅ Access Granted</div>
+          </div>
+          <div class="flow" style="gap:4px;">
+            <div class="flow-box red">❌ Access Denied</div>
+          </div>
+        </div>
+      </div>
+      <div style="flex:1;">
+        <div class="card" style="margin-bottom:12px;">
+          <div class="card-title" style="color:var(--aws-orange);">Default Behavior</div>
+          <div class="card-body">AWS denies everything by default. You must explicitly <strong style="color:var(--green)">Allow</strong> actions. An explicit <strong style="color:var(--red)">Deny</strong> always wins, even if another policy says Allow.</div>
+        </div>
+        <div class="card">
+          <div class="card-title" style="color:var(--teal);">Policy Evaluation Order</div>
+          <div class="card-body">1. Explicit Deny → <span style="color:var(--red)">blocked</span><br>2. Explicit Allow → <span style="color:var(--green)">permitted</span><br>3. No statement → <span style="color:var(--muted)">implicit deny</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 11: BEST PRACTICES -->
+  <div class="slide" id="slide-11">
+    <div class="slide-label">11 — Best Practices</div>
+    <div class="section-title">IAM <span>Best Practices</span></div>
+    <div class="card-grid cols-2" style="gap:10px; margin-top:10px;">
+      <div class="check-item" style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 16px;">
+        <span class="check-icon">✅</span> Enable MFA on the root account immediately
+      </div>
+      <div class="check-item" style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 16px;">
+        <span class="check-icon">✅</span> Never use the root account for daily tasks
+      </div>
+      <div class="check-item" style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 16px;">
+        <span class="check-icon">✅</span> Create individual IAM users for each person
+      </div>
+      <div class="check-item" style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 16px;">
+        <span class="check-icon">✅</span> Assign permissions via groups, not directly
+      </div>
+      <div class="check-item" style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 16px;">
+        <span class="check-icon">✅</span> Follow the principle of least privilege
+      </div>
+      <div class="check-item" style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 16px;">
+        <span class="check-icon">✅</span> Rotate access keys regularly (every 90 days)
+      </div>
+      <div class="check-item" style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 16px;">
+        <span class="check-icon">✅</span> Remove or deactivate unused user accounts
+      </div>
+      <div class="check-item" style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 16px;">
+        <span class="check-icon">✅</span> Use roles for services instead of sharing credentials
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 12: USE CASES -->
+  <div class="slide" id="slide-12">
+    <div class="slide-label">12 — Applications</div>
+    <div class="section-title">Common <span>Use Cases</span></div>
+    <div class="card-grid cols-2" style="gap:12px; margin-top:10px;">
+      <div class="use-case-item">
+        <span class="icon">🧑‍💼</span>
+        <div>
+          <div style="font-weight:600;">Employee Login Management</div>
+          <div style="font-size:0.8rem;color:var(--muted);">Individual accounts for each team member with role-based permissions</div>
+        </div>
+      </div>
+      <div class="use-case-item">
+        <span class="icon">🖥️</span>
+        <div>
+          <div style="font-weight:600;">EC2 Accessing S3</div>
+          <div style="font-size:0.8rem;color:var(--muted);">IAM role attached to EC2, no credentials needed in code</div>
+        </div>
+      </div>
+      <div class="use-case-item">
+        <span class="icon">⚡</span>
+        <div>
+          <div style="font-weight:600;">Lambda Accessing DynamoDB</div>
+          <div style="font-size:0.8rem;color:var(--muted);">Serverless functions assume roles to read/write data securely</div>
+        </div>
+      </div>
+      <div class="use-case-item">
+        <span class="icon">🔄</span>
+        <div>
+          <div style="font-weight:600;">CI/CD Pipelines</div>
+          <div style="font-size:0.8rem;color:var(--muted);">GitHub Actions, Jenkins use IAM roles to deploy to AWS</div>
+        </div>
+      </div>
+      <div class="use-case-item">
+        <span class="icon">🌐</span>
+        <div>
+          <div style="font-weight:600;">Cross-Account Access</div>
+          <div style="font-size:0.8rem;color:var(--muted);">Assume roles to securely share resources across AWS accounts</div>
+        </div>
+      </div>
+      <div class="use-case-item">
+        <span class="icon">📱</span>
+        <div>
+          <div style="font-weight:600;">Application Authentication</div>
+          <div style="font-size:0.8rem;color:var(--muted);">Mobile/web apps use temporary credentials via Cognito + IAM</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 13: SUMMARY -->
+  <div class="slide" id="slide-13">
+    <div class="slide-label">13 — Summary</div>
+    <div class="section-title">Key <span>Takeaways</span></div>
+    <div class="card-grid cols-3" style="margin-top:12px; gap:12px;">
+      <div class="card" style="border-color:rgba(255,153,0,0.4);">
+        <div class="card-icon">🏗️</div>
+        <div class="card-title">IAM is foundational</div>
+        <div class="card-body">Every AWS interaction is controlled through IAM. It's the security layer for everything.</div>
+      </div>
+      <div class="card" style="border-color:rgba(0,201,200,0.4);">
+        <div class="card-icon">🎯</div>
+        <div class="card-title">Least Privilege Always</div>
+        <div class="card-body">Never give more access than needed. Start minimal and expand only when necessary.</div>
+      </div>
+      <div class="card" style="border-color:rgba(34,197,94,0.4);">
+        <div class="card-icon">🎭</div>
+        <div class="card-title">Roles over Credentials</div>
+        <div class="card-body">Services should assume roles. Never embed access keys in code or share credentials.</div>
+      </div>
+    </div>
+    <div class="highlight-box" style="margin-top:20px; display:flex; align-items:center; gap:16px;">
+      <span style="font-size:2rem;">🔐</span>
+      <div>
+        <span class="label">Core Formula</span>
+        <strong>Right People + Right Permissions + Right Time = Secure AWS Environment</strong>
+      </div>
+    </div>
+    <p style="margin-top:20px; font-family:var(--mono); font-size:0.78rem; color:var(--muted); text-align:center;">
+      Presented by <strong style="color:var(--text)">Madeshwaran K</strong> &nbsp;·&nbsp; AWS IAM – Secure Access Management
+    </p>
+  </div>
+
+</div>
+
+<!-- NAV -->
+<div class="nav">
+  <button id="prevBtn" onclick="navigate(-1)" disabled>← Prev</button>
+  <span class="counter" id="counter">1 / 14</span>
+  <button id="nextBtn" onclick="navigate(1)">Next →</button>
+</div>
+
+<script>
+  const slides = document.querySelectorAll('.slide');
+  const total = slides.length;
+  let current = 0;
+
+  function navigate(dir) {
+    const next = current + dir;
+    if (next < 0 || next >= total) return;
+
+    slides[current].classList.remove('active');
+    slides[current].classList.add('exit');
+    setTimeout(() => slides[current].classList.remove('exit'), 450);
+
+    current = next;
+    slides[current].classList.add('active');
+    update();
+  }
+
+  function update() {
+    document.getElementById('counter').textContent = `${current + 1} / ${total}`;
+    document.getElementById('prevBtn').disabled = current === 0;
+    document.getElementById('nextBtn').disabled = current === total - 1;
+    document.getElementById('progress').style.width = `${((current + 1) / total) * 100}%`;
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === ' ') navigate(1);
+    if (e.key === 'ArrowLeft') navigate(-1);
+  });
+
+  update();
+</script>
+</body>
+</html>
